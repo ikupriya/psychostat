@@ -1,0 +1,82 @@
+---
+title: "`r params$study_title`"
+date: "`r format(Sys.Date(), '%d.%m.%Y')`"
+output:
+  pdf_document:
+    latex_engine: xelatex
+    toc: false
+mainfont: "DejaVu Serif"
+sansfont: "DejaVu Sans"
+monofont: "DejaVu Sans Mono"
+params:
+  study_title: "Отчёт психологического исследования"
+  hypothesis: ""
+  result: NULL
+  rep_summary: ""
+  rep_apa: ""
+  rep_assumptions: ""
+  rep_interp: ""
+  rep_limits: ""
+  include_r_code: true
+---
+
+## Научная гипотеза
+
+`r params$hypothesis`
+
+## Воспроизводимость и использованный шаблон
+
+- **Метод:** `r params$result$meta$title`
+- **Версия шаблона:** `r params$result$meta$version`
+- **SHA-256 файла R:** `` `r params$result$meta$sha256` ``
+- **Размер выборки:** `r params$result$sample_size` (исключено пропусков: `r params$result$excluded_missing`)
+
+## Краткий вывод
+
+`r params$rep_summary`
+
+## Статистический отчёт (APA 7)
+
+`r params$result$apa`
+
+`r params$rep_apa`
+
+## Визуализация данных
+
+```{r, echo=FALSE, fig.width=7, fig.height=4.2, dpi=200}
+if (!is.null(params$result$plot)) {
+  print(params$result$plot)
+}
+```
+
+```{r, echo=FALSE, results='asis'}
+if (!is.null(params$result$diagnostics_plot)) {
+  cat("\n### Диагностика модели (performance::check_model)\n\n")
+}
+```
+
+```{r, echo=FALSE, fig.width=8, fig.height=6.2, dpi=180}
+if (!is.null(params$result$diagnostics_plot)) {
+  print(params$result$diagnostics_plot)
+}
+```
+
+## Проверка допущений
+
+`r params$rep_assumptions`
+
+## Психологическая интерпретация
+
+`r params$rep_interp`
+
+## Ограничения и рекомендации
+
+`r params$rep_limits`
+
+```{r, echo=FALSE, results='asis'}
+if (isTRUE(params$include_r_code) && !is.null(params$result$meta$r_code)) {
+  cat("\n## Приложение. Замороженный код R\n\n```r\n")
+  cat(params$result$meta$r_code)
+  cat("\n```\n")
+}
+```
