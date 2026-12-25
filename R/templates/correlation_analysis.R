@@ -1,5 +1,5 @@
-# Неизменяемый шаблон: correlation_analysis (v1.1.0)
-# Назначение: Корреляции Пирсона (r) и Спирмена (ρ) с матрицей ggstatsplot::ggcorrmat
+# Неизменяемый шаблон: correlation_analysis (v1.2.0)
+# Назначение: Корреляции Пирсона (r) и Спирмена (ρ) с интерпретациями effectsize::interpret_r() и матрицей ggstatsplot::ggcorrmat
 # ВНИМАНИЕ: файл заморожен для целей воспроизводимости исследования.
 
 run_correlation_analysis <- function(df, params, alpha = 0.05) {
@@ -21,14 +21,18 @@ run_correlation_analysis <- function(df, params, alpha = 0.05) {
       v2 <- vars[j]
       rp <- stats::cor.test(clean_df[[v1]], clean_df[[v2]], method = "pearson", conf.level = 1 - alpha)
       rs <- suppressWarnings(stats::cor.test(clean_df[[v1]], clean_df[[v2]], method = "spearman", exact = FALSE))
+      r_val <- unname(rp$estimate)
+      rho_val <- unname(rs$estimate)
       rows[[idx]] <- data.frame(
         var1 = v1, var2 = v2,
-        pearson_r = round(unname(rp$estimate), 3),
+        pearson_r = round(r_val, 3),
         pearson_p = round(rp$p.value, 4),
         ci_low = round(rp$conf.int[1], 3),
         ci_high = round(rp$conf.int[2], 3),
-        spearman_rho = round(unname(rs$estimate), 3),
-        spearman_p = round(rs$p.value, 4)
+        r_interpretation = as.character(effectsize::interpret_r(r_val)),
+        spearman_rho = round(rho_val, 3),
+        spearman_p = round(rs$p.value, 4),
+        rho_interpretation = as.character(effectsize::interpret_r(rho_val))
       )
       idx <- idx + 1
     }
@@ -49,11 +53,11 @@ run_correlation_analysis <- function(df, params, alpha = 0.05) {
     tables = list(pairs = pair_tbl),
     plot = p,
     apa = sprintf(
-      "%s и %s: r(%d) = %.2f, p = %s, 95%% ДИ [%.2f, %.2f]; ρ = %.2f, p = %s.",
+      "%s и %s: r(%d) = %.2f, p = %s, 95%% ДИ [%.2f, %.2f] (%s, funder2019); ρ = %.2f, p = %s (%s).",
       first$var1, first$var2, nrow(clean_df) - 2, first$pearson_r,
       format.pval(first$pearson_p, digits = 3, eps = .001),
-      first$ci_low, first$ci_high, first$spearman_rho,
-      format.pval(first$spearman_p, digits = 3, eps = .001)
+      first$ci_low, first$ci_high, first$r_interpretation, first$spearman_rho,
+      format.pval(first$spearman_p, digits = 3, eps = .001), first$rho_interpretation
     ),
     excluded_missing = excluded,
     sample_size = nrow(clean_df)

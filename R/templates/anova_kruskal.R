@@ -1,5 +1,5 @@
-# Неизменяемый шаблон: anova_kruskal (v1.3.1)
-# Назначение: Однофакторный ANOVA (effectsize: eta_squared, omega_squared, epsilon_squared + 95% ДИ),
+# Неизменяемый шаблон: anova_kruskal (v1.4.0)
+# Назначение: Однофакторный ANOVA (effectsize: eta_squared, omega_squared, epsilon_squared + интерпретации + 95% ДИ),
 #             Краскел–Уоллис (rcompanion: epsilonSquared, ordinalEtaSquared, multiVDA) и ggstatsplot::ggbetweenstats
 # ВНИМАНИЕ: файл заморожен для целей воспроизводимости исследования.
 
@@ -30,8 +30,7 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
   f_val <- sm[["F value"]][1]
   p_anova <- sm[["Pr(>F)"]][1]
 
-  # Величины эффекта ANOVA через пакет effectsize с доверительными интервалами
-  # set.seed() фиксирован для полной воспроизводимости сессии
+  # Величины эффекта ANOVA через пакет effectsize с доверительными интервалами и интерпретациями
   set.seed(20261221)
   es_eta <- effectsize::eta_squared(fit, partial = FALSE, ci = conf, alternative = "two.sided")
   es_omega <- effectsize::omega_squared(fit, partial = FALSE, ci = conf, alternative = "two.sided")
@@ -40,6 +39,10 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
   eta_sq <- es_eta$Eta2[1]
   omega_sq <- es_omega$Omega2[1]
   eps_sq_anova <- es_eps_anova$Epsilon2[1]
+
+  eta_interp <- as.character(effectsize::interpret_eta_squared(eta_sq))
+  omega_interp <- as.character(effectsize::interpret_omega_squared(omega_sq))
+  eps_anova_interp <- as.character(effectsize::interpret_epsilon_squared(eps_sq_anova))
 
   # Краскел–Уоллис и величины эффекта rcompanion (bootstrap 95% ДИ)
   kw_res <- stats::kruskal.test(y ~ g, data = sub)
@@ -51,6 +54,8 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
 
   eps_val <- as.numeric(eps_ci[[1]][1])
   ord_eta_val <- as.numeric(ord_eta_ci[[1]][1])
+  eps_kw_interp <- as.character(effectsize::interpret_epsilon_squared(eps_val))
+  ord_eta_interp <- as.character(effectsize::interpret_eta_squared(ord_eta_val))
 
   # Однородность дисперсий (Браун–Форсайт)
   meds <- stats::ave(sub$y, sub$g, FUN = stats::median)
@@ -74,8 +79,8 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
     ylab = outcome,
     title = paste0("Сравнение групп (ANOVA / Краскел–Уоллис): ", outcome),
     caption = sprintf(
-      "effectsize: η² = %.3f, ω² = %.3f, ε² = %.3f | Краскел–Уоллис: H(%d) = %.2f, p = %s, ord. η² = %.3f",
-      eta_sq, omega_sq, eps_sq_anova,
+      "effectsize: η² = %.3f (%s), ω² = %.3f (%s), ε² = %.3f | Краскел–Уоллис: H(%d) = %.2f, p = %s, ord. η² = %.3f",
+      eta_sq, eta_interp, omega_sq, omega_interp, eps_sq_anova,
       k - 1, unname(kw_res$statistic),
       format.pval(kw_res$p.value, digits = 3, eps = .001),
       ord_eta_val
@@ -106,6 +111,11 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
           sprintf("[%.3f; %.3f]", es_eta$CI_low[1], es_eta$CI_high[1]),
           sprintf("[%.3f; %.3f]", es_omega$CI_low[1], es_omega$CI_high[1]),
           sprintf("[%.3f; %.3f]", es_eps_anova$CI_low[1], es_eps_anova$CI_high[1])
+        ),
+        interpretation = c(
+          paste0(eta_interp, " (field2013)"),
+          paste0(omega_interp, " (field2013)"),
+          paste0(eps_anova_interp, " (field2013)")
         )
       ),
       kruskal_effects_rcompanion = data.frame(
@@ -114,6 +124,10 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
         ci_95 = c(
           sprintf("[%.3f; %.3f]", eps_ci$lower.ci[1], eps_ci$upper.ci[1]),
           sprintf("[%.3f; %.3f]", ord_eta_ci$lower.ci[1], ord_eta_ci$upper.ci[1])
+        ),
+        interpretation = c(
+          paste0(eps_kw_interp, " (field2013)"),
+          paste0(ord_eta_interp, " (field2013)")
         )
       ),
       multiVDA = mvda,
@@ -121,15 +135,15 @@ run_anova_kruskal <- function(df, params, alpha = 0.05) {
     ),
     plot = p,
     apa = sprintf(
-      "ANOVA: F(%d, %d) = %.2f, p = %s, η² = %.3f [%.3f; %.3f], ω² = %.3f [%.3f; %.3f], ε² = %.3f [%.3f; %.3f] (effectsize). Краскел–Уоллис: H(%d) = %.2f, p = %s, ε² = %.3f [%.3f; %.3f], ord. η² = %.3f [%.3f; %.3f] (rcompanion).",
+      "ANOVA: F(%d, %d) = %.2f, p = %s, η² = %.3f [%.3f; %.3f] (%s), ω² = %.3f [%.3f; %.3f] (%s), ε² = %.3f [%.3f; %.3f] (%s) (effectsize). Краскел–Уоллис: H(%d) = %.2f, p = %s, ε² = %.3f [%.3f; %.3f] (%s), ord. η² = %.3f [%.3f; %.3f] (%s) (rcompanion).",
       df_between, df_within, f_val, format.pval(p_anova, digits = 3, eps = .001),
-      eta_sq, es_eta$CI_low[1], es_eta$CI_high[1],
-      omega_sq, es_omega$CI_low[1], es_omega$CI_high[1],
-      eps_sq_anova, es_eps_anova$CI_low[1], es_eps_anova$CI_high[1],
+      eta_sq, es_eta$CI_low[1], es_eta$CI_high[1], eta_interp,
+      omega_sq, es_omega$CI_low[1], es_omega$CI_high[1], omega_interp,
+      eps_sq_anova, es_eps_anova$CI_low[1], es_eps_anova$CI_high[1], eps_anova_interp,
       k - 1, unname(kw_res$statistic),
       format.pval(kw_res$p.value, digits = 3, eps = .001),
-      eps_val, eps_ci$lower.ci[1], eps_ci$upper.ci[1],
-      ord_eta_val, ord_eta_ci$lower.ci[1], ord_eta_ci$upper.ci[1]
+      eps_val, eps_ci$lower.ci[1], eps_ci$upper.ci[1], eps_kw_interp,
+      ord_eta_val, ord_eta_ci$lower.ci[1], ord_eta_ci$upper.ci[1], ord_eta_interp
     ),
     excluded_missing = excluded,
     sample_size = n
